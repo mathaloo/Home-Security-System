@@ -1,14 +1,14 @@
 #include "../include/camera.hpp"
 
-std::unordered_map<int, std::shared_ptr<Camera>> CameraManager::_cameras = { };
+std::unordered_map<std::string, std::shared_ptr<Camera>> CameraManager::_cameras = { };
 
-Camera* CameraManager::make_camera(int id) {
+Camera* CameraManager::make_camera(const std::string& id) {
     auto camera_ptr = std::make_shared<Camera>(id);
     _cameras[id] = camera_ptr;
     return camera_ptr.get();
 }
 
-Camera* CameraManager::get_camera(int id) {
+Camera* CameraManager::get_camera(const std::string& id) {
     auto iter = _cameras.find(id);
 
     if (iter == _cameras.end()) {
@@ -18,13 +18,8 @@ Camera* CameraManager::get_camera(int id) {
     return iter->second.get();
 }
 
-Camera* CameraManager::get_camera(const std::string& id) {
-    int iid = strtol(id.data(), nullptr, 10);
-    return get_camera(iid);
-}   
-
-std::vector<int> CameraManager::camera_ids() {
-    std::vector<int> ids;
+std::vector<std::string> CameraManager::camera_ids() {
+    std::vector<std::string> ids;
 
     ids.reserve(_cameras.size());
 

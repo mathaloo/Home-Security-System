@@ -53,6 +53,11 @@ public:
     //  Web Sockets
     //
 
+    static bool stream_onaccept(
+        const crow::request& req,
+        void** userdata
+    );
+
     static void stream_onopen(
         crow::websocket::connection& conn
     );
@@ -67,6 +72,11 @@ public:
         crow::websocket::connection& conn, 
         const std::string& reason,
         uint16_t with_status_code
+    );
+
+    static bool camera_onaccept(
+        const crow::request& req, 
+        void** userdata
     );
 
     static void camera_onopen(

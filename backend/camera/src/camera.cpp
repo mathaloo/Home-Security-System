@@ -6,38 +6,31 @@
 #include <vector>
 #include <thread>
 #include <fstream>
+#include <unistd.h>
 
 #include <message.hpp>
 
-// TODO: Not this, terrible, terrible, terrible
+#include "uuid.hpp"
+
 std::string get_id() {
-    std::ifstream fin("/etc/machine-id");
-
-    if (!fin.is_open()) {
-        return "";
-    }
-
-    std::string id;
-    std::getline(fin, id);
-
-    return id;
+    return Uuid::machine().str();
 }
 
 int main() {
     srand(time(nullptr));
 
-    // cv::VideoCapture cap(0);
-    // if (!cap.isOpened()) {
-    //     std::cout << "Failed To Open Device" << std::endl;
-    //     exit(-1);
-    // }
+    cv::VideoCapture cap(0, cv::CAP_V4L2);
+    if (!cap.isOpened()) {
+        std::cout << "Failed To Open Device" << std::endl;
+        exit(-1);
+    }
 
-    cv::Mat image = cv::imread("banana.jpg", cv::IMREAD_COLOR);
+    //cv::Mat image = cv::imread("banana.jpg", cv::IMREAD_COLOR);
 
     // TODO: broadcast server location, use that instead
     
     ix::WebSocket ws;
-    ws.setUrl("ws://localhost:8888/camera/" + get_id());
+    ws.setUrl("ws://localhost:8888/wss/camera/" + get_id());
     ws.setOnMessageCallback([](const ix::WebSocketMessagePtr& msg)
         {
             if (msg->type == ix::WebSocketMessageType::Message)
@@ -58,12 +51,17 @@ int main() {
         }
     );
 
+
     ws.start();
     
-    while (true) {
-        cv::Mat frame = image;
+    std::string id = get_id();
 
-        Message frame_msg = Message::make_frame(get_id(), frame);
+    while (true) {
+        cv::Mat frame;
+
+        cap.read(frame);
+
+        Message frame_msg = Message::make_frame(id, frame);
 
         std::string message;
 
