@@ -10,12 +10,12 @@
 #pragma once
 
 class Camera {
-    int _id;
+    std::string _id;
     std::mutex _lock;
     std::vector<uint8_t> _last_frame;
 
 public:
-    inline Camera(int id) : _id(id) { }
+    inline Camera(const std::string& id) : _id(id) { }
 
     template<typename Iter>
     inline void update_frame(
@@ -28,21 +28,19 @@ public:
         _lock.unlock();
     }
 
-    inline int id() const { return _id; }
+    inline const std::string id() const { return _id; }
 
     inline const std::vector<uint8_t>& frame() const { return _last_frame; }
 };
 
 
 class CameraManager {
-    static std::unordered_map<int, std::shared_ptr<Camera>> _cameras;
+    static std::unordered_map<std::string, std::shared_ptr<Camera>> _cameras;
 
 public:
-    static Camera* make_camera(int id);
+    static Camera* make_camera(const std::string& id);
     
-    static Camera* get_camera(int id);
-
     static Camera* get_camera(const std::string& id);
 
-    static std::vector<int> camera_ids();
+    static std::vector<std::string> camera_ids();
 };

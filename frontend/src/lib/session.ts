@@ -3,14 +3,14 @@ interface LoginResponse {
 };
 
 interface CameraResponse {
-    camera_ids: Array<Number>;
+    camera_ids: Array<string>;
 };
 
 export class Session {
     private static server: string = "http://localhost:8888";
     private static apiUrl = Session.server + "/api";
     private static authToken: string = ""; 
-    private static cameras: Array<Number> = [];
+    private static cameras: Array<string> = [];
 
     static async login(username: string, password: string): Promise<void> {
         if (Session.server === null) {
@@ -66,6 +66,7 @@ export class Session {
         }
 
         let response = await fetch(Session.apiUrl + "/cameras", {
+            method: "GET",
             headers: {
                 "Authorization": Session.authToken
             }
@@ -79,7 +80,7 @@ export class Session {
         Session.cameras = cameraData.camera_ids;
     }
 
-    static getCameras(): Array<Number> {
+    static getCameras(): Array<string> {
         return Session.cameras;
     }
 

@@ -19,14 +19,16 @@ void API::initialize() {
 
     // Websocket routes
 
-    CROW_ROUTE(_restful_app, "/wss/stream")
+    CROW_ROUTE(_restful_app, "/wss/stream/<string>")
         .websocket(&_restful_app)
+        .onaccept(stream_onaccept)
         .onopen(stream_onopen)
         .onmessage(stream_onmessage)
         .onclose(stream_onclose);
 
-    CROW_ROUTE(_restful_app, "/wss/camera")
+    CROW_ROUTE(_restful_app, "/wss/camera/<string>")
         .websocket(&_restful_app)
+        .onaccept(camera_onaccept)
         .onopen(camera_onopen)
         .onmessage(camera_onmessage);
 
@@ -65,11 +67,32 @@ crow::response API::error(
 //  WSS
 //
 
+bool API::stream_onaccept(
+    const crow::request& req,
+    void** userdata
+) {
+    std::string url_substr = "/wss/stream/";
+    std::string camera_id = req.url.substr(url_substr.size());
+
+    Camera* pcam = CameraManager::get_camera(camera_id);
+
+    if (pcam == nullptr) {
+        CROW_LOG_INFO << "Streamer Requested A Camera That Doesn't Exist";
+        return false;
+    } 
+
+    *userdata = pcam;
+
+    CROW_LOG_INFO << "Streamer [" << camera_id << "] Accepted";
+
+    return true;    
+}
+
 void API::stream_onopen(
     crow::websocket::connection& conn
 ) {
     CROW_LOG_INFO << "Streamer Connected: " << conn.get_remote_ip();
-    _streamers.insert(std::make_pair(&conn, false));
+    _streamers.insert(std::make_pair(&conn, true));
 }
 
 void API::stream_onmessage(
@@ -77,27 +100,6 @@ void API::stream_onmessage(
     const std::string& data,
     bool is_binary
 ) {
-    if (!is_binary) {
-        CROW_LOG_ERROR << "Recieved Non Binary Stream Message";
-        return;
-    }
-
-    const Message* pmsg = reinterpret_cast<const Message*>(data.data());
-
-    if (!pmsg->is_auth()) {
-        CROW_LOG_ERROR << "Recieved Non Auth Message";
-        return;
-    }
-
-    std::string token( pmsg->auth()->token );
-
-    if (!Auth::is_token_valid(token)) {
-        // TODO: tell streamer they're unauthorized
-        conn.close();
-        return;
-    }
-
-    _streamers[&conn] = true;
 }
 
 void API::stream_onclose(
@@ -109,10 +111,25 @@ void API::stream_onclose(
     _streamers.erase(&conn);
 }
 
+bool API::camera_onaccept(
+    const crow::request& req, 
+    void** userdata
+) {
+    std::string url_substr = "/wss/camera/";
+    std::string camera_id = req.url.substr(url_substr.size());
+
+    Camera* pcam = CameraManager::make_camera(camera_id);
+
+    *userdata = pcam;
+
+    CROW_LOG_INFO << "Camera [" << camera_id << "] Accepted";
+
+    return true;    
+}
+
 void API::camera_onopen(
     crow::websocket::connection& conn
 ) {
-    CROW_LOG_INFO << "Camera Connected: " << conn.get_remote_ip();
 }
 
 void API::camera_onmessage(
@@ -120,42 +137,37 @@ void API::camera_onmessage(
     const std::string& data,
     bool is_binary
 ) {
-    if (!is_binary) {
-        CROW_LOG_ERROR << "Recieved Non Binary Camera Message";
-        return;
-    }
-
-    const Message* pmsg = reinterpret_cast<const Message*>(data.data());
-
-    if (!pmsg->is_frame()) {
-        CROW_LOG_ERROR << "Recieved Non Frame Camera Message";
-    }
-
-    Camera* pcam = CameraManager::get_camera(pmsg->frame()->camera_id);
-
-    // void API::camera_onopen(crow::websocket::connection& conn)
-
-    std::vector<std::function<std::string(std::string)>> stringVector = {
-        [&](std::string s) -> std::string {
-            return s;
-        }  
-    };
-
-    stringVector[0]("Hello, World"); // hello world
+    Camera* pcam = reinterpret_cast<Camera*>(conn.userdata());
 
     if (pcam == nullptr) {
-        CROW_LOG_ERROR << "Recieved Camera Message For Nonexistant Camera Id: " << pmsg->frame()->camera_id;
+        CROW_LOG_WARNING << "Unknown Camera Sent Data";
         return;
     }
 
-    pcam->update_frame(pmsg->frame()->frame.begin(), pmsg->frame()->frame.end());
-
-    for (auto entry : _streamers) {
-        // is authorized
-        if (entry.second) {
-            entry.first->send_binary(data);
-        }
+    if (is_binary) {
+        CROW_LOG_WARNING << "Camera [" << pcam->id() << "] Sent Binary Data";
+        return;
     }
+    
+    Message message;
+
+    if (!Message::deserialize(data, message) || !message.is_frame()) {
+        CROW_LOG_WARNING << "Camera [" << pcam->id() << "] Sent Invalid Data";
+        return;
+    } 
+
+    pcam->update_frame(
+        message.frame()->frame.begin(),
+        message.frame()->frame.end()
+    );
+
+    for (auto streamer : _streamers) {
+        Camera* streamer_pcam = reinterpret_cast<Camera*>(streamer.first->userdata());
+
+//        if (streamer_pcam->id() == message.frame()->camera_id) {
+            streamer.first->send_text(data);
+//        }
+    }   
 }
 
 //
@@ -220,7 +232,7 @@ crow::response API::login(
     // generate and send auth token
 
     return crow::json::wvalue({
-        { "Authorization", Auth::generate_token() }
+        { "Authorization", Auth::generate_token(user) }
     });
 }
 

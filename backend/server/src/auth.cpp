@@ -5,10 +5,12 @@
 
 Auth::token_set Auth::_token_set = { };
 
+time_t Auth::_expiration_time = 30 * 60;
+
 //
 //
 
-std::string Auth::generate_token() {
+std::string Auth::generate_token(const Database::User& user) {
     static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567890";
     std::string token(20, ' ');
 
@@ -16,7 +18,9 @@ std::string Auth::generate_token() {
         token[i] = chars[rand() % sizeof(chars)];
     }
 
-    _token_set.insert(token);
+    time_t expiration = time(nullptr) + _expiration_time;
+
+    _token_set[token] = std::make_tuple(user, expiration);
 
     return token;
 }

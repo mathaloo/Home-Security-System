@@ -13,29 +13,31 @@ void Message::convert(Type t) {
 
     switch (_type) {
         case FRAME:
-            _data.frame = new Frame{ 0 };
+            _data.frame = new Frame{ };
             break;
 
         case AUTH:
-            _data.auth = new Auth{ 0 };
+            _data.auth = new Auth{ };
             break;
 
         case STATUS:
-            _data.status = new Status{ 0 };
+            _data.status = new Status{ };
             break;
     
         case BEACON:
-            _data.beacon = new Beacon{ 0 };
+            _data.beacon = new Beacon{ };
             break;
 
         case NUL:
-            _data = { 0 };
+            _data = { };
             break;
     }
 }
 
 //
 //
+
+Message::Message() : Message(Message::Type::NUL) { }
 
 Message::Message(
     const Message& msg
@@ -63,7 +65,7 @@ Message::Message(
     Message&& msg
 ) : _type(msg._type), _data(msg._data) {
     msg._type = NUL;
-    msg._data = { 0 };
+    msg._data = { };
 }
 
 Message::~Message() {
@@ -260,7 +262,7 @@ bool Message::serialize(
 
     // Type
 
-    std::string type = nullptr;
+    std::string type;
 
     switch (in._type) {
         case NUL:    type = "null";   break;

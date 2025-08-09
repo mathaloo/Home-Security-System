@@ -66,6 +66,8 @@ private:
 
 public:
 
+    Message();
+
     Message(
         const Message& msg
     );

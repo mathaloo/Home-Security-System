@@ -1,8 +1,8 @@
 export class Camera {
-    id: number;
+    id: string;
     ws: WebSocket | null;
 
-    constructor(id: number) {
+    constructor(id: string) {
         this.id = id;
         this.ws = null;
     }

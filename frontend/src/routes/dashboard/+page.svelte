@@ -1,13 +1,26 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
+    import { Camera } from "$lib/camera";
     import * as Nav from "$lib/components/ui/navigation-menu/index"
     import { Session } from "$lib/session";
     import { onMount } from "svelte";
+    import Feed from "./Feed.svelte";
+
+    let cameras: Array<Camera> = $state([]);
 
     onMount(() => {
         if (!Session.isAuthenticated()) {
             goto("/login");
+            return;
         }
+
+        Session.fetchCameras().then(() => {
+            Session.getCameras().forEach(id => {
+                let camera = new Camera(id);
+                camera.ws = new WebSocket("ws://localhost:8888/wss/stream/" + camera.id);
+                cameras.push(camera);                
+            });
+        });
     });
 </script>
 
@@ -27,8 +40,9 @@
     </Nav.Root>
 </div>
 
+{#each cameras as camera}
+    <Feed {camera}/>
+{/each}
+
 <style>
-    .nav-div {
-        display: flex;
-    }
 </style>
