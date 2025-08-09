@@ -38,6 +38,7 @@ void API::initialize() {
     // POST routes
 
     CROW_ROUTE(_restful_app, "/api/login").methods("POST"_method)(login);
+    CROW_ROUTE(_restful_app, "/api/make_profile").methods("POST"_method)(make_profile);
 }
 
 bool API::is_request_authorized(
@@ -223,4 +224,33 @@ crow::response API::login(
     return crow::json::wvalue({
         { "Authorization", Auth::generate_token() }
     });
+}
+
+crow::response API::make_profile(
+    const crow::request& req
+) {
+    if (Database::can_make_account()) {
+        auto json = crow::json::load(req.body);
+        if (!json) {
+            return error(crow::status::BAD_REQUEST, "Invalid Data");
+        }
+        if (!json.has("username")) {
+            return error(crow::status::BAD_REQUEST, "Missing Username");
+        }
+        if (!json.has("password")) {
+            return error(crow::status::BAD_REQUEST, "Missing Password");
+        }
+        if (!json.has("email")) {
+            return error(crow::status::BAD_REQUEST, "Missing Email Address");
+        }
+
+        auto username_rstr = json["username"].s();
+        auto password_rstr = json["password"].s();
+        auto email_rstr = json["email"].s();
+
+        auto username = std::string(username_rstr.begin(), username_rstr.end());
+        auto password = std::string(password_rstr.begin(), password_rstr.end());
+        auto email = std::string(email_rstr.begin(), email_rstr.end());
+    }
+
 }

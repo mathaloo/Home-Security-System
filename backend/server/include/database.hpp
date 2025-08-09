@@ -28,4 +28,6 @@ public:
         const std::string& username,
         User& user
     );
+    
+    static bool can_make_account();
 };

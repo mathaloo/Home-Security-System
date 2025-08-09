@@ -10,7 +10,7 @@ SQLite::Database Database::_instance = SQLite::Database(
 );
 
 void Database::initialize() {
-    _instance.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, password TEXT, is_admin INTEGER)");
+    _instance.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, password TEXT, email TEXT, is_admin INTEGER)");
     _instance.exec("CREATE TABLE IF NOT EXISTS cameras (id INTEGER PRIMARY KEY, name TEXT)");
 }
 
@@ -53,4 +53,28 @@ bool Database::get_user(
         // TODO error handling
         return false;
     }
+}
+
+bool Database::can_make_account() {
+    int num_users;
+    std::string username;
+
+    SQLite::Statement query(_instance, "SELECT COUNT(*) FROM users");
+    query.executeStep();
+    num_users = query.getColumn(0);
+
+    if (num_users > 1) {  // Can be improved later for allowing more than one user
+        return false;
+    }
+
+    if (num_users == 1) {
+        SQLite::Statement query(_instance, "SELECT username FROM user WHERE id = 1");
+        username = query.getColumn(0).getString();
+
+        if (username == "admin") {
+            return true;
+        }
+        return false;  // A user is already associated with this security system server
+    }
+    return true;
 }

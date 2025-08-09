@@ -86,4 +86,7 @@ public:
     static crow::response login(
         const crow::request& req
     );
+    static crow::response make_profile(
+        const crow::request& req
+    );
 };
