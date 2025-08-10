@@ -3,5 +3,5 @@
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
 
-    onMount(() => goto(Session.isAuthenticated() ? "/dashboard" : "/login"));
+    onMount(() => goto("/dashboard"));
 </script>

@@ -11,12 +11,10 @@
     onMount(() => {
         if (!Session.isAuthenticated()) {
             goto("/login");
-            return;
         }
 
-        Session.fetchCameras().then(() => {
-            Session.getCameras().forEach(id => {
-                let camera = new Camera(id);
+        Session.fetchAllCameras().then(() => {
+            Session.getCameras().forEach(camera => {
                 camera.ws = new WebSocket("ws://localhost:8888/wss/stream/" + camera.id);
                 cameras.push(camera);                
             });
@@ -40,9 +38,17 @@
     </Nav.Root>
 </div>
 
+<div class="feeds">
 {#each cameras as camera}
     <Feed {camera}/>
 {/each}
+</div>
 
 <style>
+    .feeds {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
 </style>

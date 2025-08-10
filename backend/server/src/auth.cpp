@@ -10,7 +10,7 @@ time_t Auth::_expiration_time = 30 * 60;
 //
 //
 
-std::string Auth::generate_token(const Database::User& user) {
+std::string Auth::generate_token(const Database::UserStorage& user) {
     static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567890";
     std::string token(20, ' ');
 
@@ -35,5 +35,20 @@ bool Auth::is_token_valid(
         return false;
     }
 
+    return true;
+}
+
+bool Auth::get_user_from_token(
+    const std::string& token,
+    Database::UserStorage& out
+) {
+    auto iter = _token_set.find(token);
+
+    if (iter == _token_set.end()) {
+        return false;
+    }
+
+    out = std::get<0>(iter->second);
+    
     return true;
 }

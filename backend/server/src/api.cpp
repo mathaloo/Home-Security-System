@@ -15,6 +15,8 @@ std::unordered_map<crow::websocket::connection*, bool> API::_streamers;
 //
 
 void API::initialize() {
+    CameraManager::initialize();
+
     _restful_app.port(8888);
 
     // Websocket routes
@@ -32,15 +34,14 @@ void API::initialize() {
         .onopen(camera_onopen)
         .onmessage(camera_onmessage);
 
-    // GET routes
-
-    CROW_ROUTE(_restful_app, "/api/cameras")(cameras);
-    //CROW_ROUTE(_restful_app, "/api/")
-
-    // POST routes
-
-    CROW_ROUTE(_restful_app, "/api/login").methods("POST"_method)(login);
-    CROW_ROUTE(_restful_app, "/api/register").methods("POST"_method)(registerr);
+    CROW_ROUTE(_restful_app, "/api/camera/all")(camera_all);
+    CROW_ROUTE(_restful_app, "/api/camera/info").methods("POST"_method)(camera_info);
+    CROW_ROUTE(_restful_app, "/api/camera/update").methods("POST"_method)(camera_update);
+    
+    CROW_ROUTE(_restful_app, "/api/account/login").methods("POST"_method)(account_login);
+    CROW_ROUTE(_restful_app, "/api/account/register").methods("POST"_method)(account_register);
+    CROW_ROUTE(_restful_app, "/api/account/update").methods("POST"_method)(account_update);
+    CROW_ROUTE(_restful_app, "/api/account/me")(account_me);
 }
 
 bool API::is_request_authorized(
@@ -74,7 +75,7 @@ bool API::stream_onaccept(
     std::string url_substr = "/wss/stream/";
     std::string camera_id = req.url.substr(url_substr.size());
 
-    Camera* pcam = CameraManager::get_camera(camera_id);
+    Database::CameraStorage* pcam = CameraManager::get_camera(camera_id);
 
     if (pcam == nullptr) {
         CROW_LOG_INFO << "Streamer Requested A Camera That Doesn't Exist";
@@ -83,7 +84,7 @@ bool API::stream_onaccept(
 
     *userdata = pcam;
 
-    CROW_LOG_INFO << "Streamer [" << camera_id << "] Accepted";
+    CROW_LOG_INFO << "Streamer [" << pcam->id << "] Accepted";
 
     return true;    
 }
@@ -118,7 +119,7 @@ bool API::camera_onaccept(
     std::string url_substr = "/wss/camera/";
     std::string camera_id = req.url.substr(url_substr.size());
 
-    Camera* pcam = CameraManager::make_camera(camera_id);
+    Database::CameraStorage* pcam = CameraManager::get_camera(camera_id);
 
     *userdata = pcam;
 
@@ -137,7 +138,7 @@ void API::camera_onmessage(
     const std::string& data,
     bool is_binary
 ) {
-    Camera* pcam = reinterpret_cast<Camera*>(conn.userdata());
+    Database::CameraStorage* pcam = reinterpret_cast<Database::CameraStorage*>(conn.userdata());
 
     if (pcam == nullptr) {
         CROW_LOG_WARNING << "Unknown Camera Sent Data";
@@ -145,24 +146,19 @@ void API::camera_onmessage(
     }
 
     if (is_binary) {
-        CROW_LOG_WARNING << "Camera [" << pcam->id() << "] Sent Binary Data";
+        CROW_LOG_WARNING << "Camera [" << pcam->id << "] Sent Binary Data";
         return;
     }
     
     Message message;
 
     if (!Message::deserialize(data, message) || !message.is_frame()) {
-        CROW_LOG_WARNING << "Camera [" << pcam->id() << "] Sent Invalid Data";
+        CROW_LOG_WARNING << "Camera [" << pcam->id << "] Sent Invalid Data";
         return;
     } 
 
-    pcam->update_frame(
-        message.frame()->frame.begin(),
-        message.frame()->frame.end()
-    );
-
     for (auto streamer : _streamers) {
-        Camera* streamer_pcam = reinterpret_cast<Camera*>(streamer.first->userdata());
+        Database::CameraStorage* streamer_pcam = reinterpret_cast<Database::CameraStorage*>(streamer.first->userdata());
 
 //        if (streamer_pcam->id() == message.frame()->camera_id) {
             streamer.first->send_text(data);
@@ -171,35 +167,113 @@ void API::camera_onmessage(
 }
 
 //
-//  GET handlers
+//  Camera
 //
 
-crow::response API::cameras(
+crow::response API::camera_all(
     const crow::request& req
 ) {
     if (!is_request_authorized(req)) {
         return error(crow::status::UNAUTHORIZED, "Invalid Token");
     }
 
-    auto camera_ids = CameraManager::camera_ids();
+    auto cameras = CameraManager::get_cameras();
+
+    crow::json::wvalue::list jsonList;
+
+    for (auto camera : cameras) {
+        CROW_LOG_INFO << "Camera GOT = " << camera.id;
+        jsonList.push_back({
+            { "id", camera.id}, 
+            { "name", camera.name }
+        });
+    }
 
     return crow::json::wvalue({
-        { "camera_ids", crow::json::wvalue::list(camera_ids.begin(), camera_ids.end()) } 
+        { "cameras", jsonList } 
     });
 }
 
-//
-//  POST handlers
-//
-
-crow::response API::login(
-    const crow::request &req
+crow::response API::camera_info(
+    const crow::request& req
 ) {
-    // TODO: security: (D)DOS protection
+    if (!is_request_authorized(req)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
 
     auto json = crow::json::load(req.body);
+    
+    if (!json) {
+        return error(crow::status::BAD_REQUEST, "Invalid Data");
+    }
 
-    // validate json
+    if (!json.has("id")) {
+        return error(crow::status::BAD_REQUEST, "Missing Id");
+    }
+
+    auto id_rstr = json["id"].s();
+
+    if (!CameraManager::has_camera(id_rstr)) {
+        return error(crow::status::BAD_REQUEST, "Invalid Camera Id");
+    }
+
+    auto* pcam = CameraManager::get_camera(id_rstr);
+
+    return crow::json::wvalue({
+        { "id",   pcam->id   },
+        { "name", pcam->name }
+    });
+}
+
+crow::response API::camera_update(
+    const crow::request& req
+) {
+    if (!is_request_authorized(req)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
+
+    if (!is_request_authorized(req)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
+
+    auto json = crow::json::load(req.body);
+    
+    if (!json) {
+        return error(crow::status::BAD_REQUEST, "Invalid Data");
+    }
+
+    if (!json.has("id")) {
+        return error(crow::status::BAD_REQUEST, "Missing Id");
+    }
+
+    if (!json.has("name")) {
+        return error(crow::status::BAD_REQUEST, "Missing name");
+    }
+
+
+    auto id_rstr = json["id"].s();
+
+    if (!CameraManager::has_camera(id_rstr)) {
+        return error(crow::status::BAD_REQUEST, "Invalid Camera Id");
+    }
+
+    auto camera = *CameraManager::get_camera(id_rstr);
+
+    camera.name = json["name"].s();
+
+    CameraManager::update_camera(camera);
+
+    return crow::response(crow::status::OK);
+}
+
+//
+//  Account
+//
+
+crow::response API::account_login(
+    const crow::request &req
+) {
+    auto json = crow::json::load(req.body);
 
     if (!json) {
         return error(crow::status::BAD_REQUEST, "Invalid Data");
@@ -216,16 +290,9 @@ crow::response API::login(
     auto username_rstr = json["username"].s();
     auto password_rstr = json["password"].s();
 
-    // fetch user information
+    Database::UserStorage user;
 
-    auto username = std::string(username_rstr.begin(), username_rstr.end());
-    auto password = std::string(password_rstr.begin(), password_rstr.end());
-
-    Database::User user;
-
-    // TODO: security: hashing
-
-    if (!Database::get_user(username, user) || user.password != password) {
+    if (!Database::get_user(username_rstr, user) || user.password != password_rstr) {
         return error(crow::status::UNAUTHORIZED, "Invalid Login Details");
     }
 
@@ -236,7 +303,7 @@ crow::response API::login(
     });
 }
 
-crow::response API::registerr(
+crow::response API::account_register(
     const crow::request &req
 ) { 
     auto json = crow::json::load(req.body);
@@ -259,7 +326,7 @@ crow::response API::registerr(
         return error(crow::status::UNAUTHORIZED, "Unable To Create Account");
     }
 
-    Database::User user;
+    Database::UserStorage user;
 
     user.username = json["username"].s();
     user.password = json["password"].s();
@@ -267,5 +334,35 @@ crow::response API::registerr(
 
     Database::add_user(user);
 
-    return login(req);
+    return account_login(req);
+}
+
+crow::response API::account_update(
+    const crow::request& req
+) {
+    if (!is_request_authorized(req)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
+
+    return crow::response(crow::status::OK);
+}
+
+crow::response API::account_me(
+    const crow::request& req
+) {
+    if (!is_request_authorized(req)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
+
+    Database::UserStorage user;
+    auto iter = req.headers.find("Authorization");
+
+    if (!Auth::get_user_from_token(iter->second, user)) {
+        return error(crow::status::UNAUTHORIZED, "Invalid Token");
+    }
+
+    return crow::json::wvalue({
+        { "username", user.username },
+        { "is_admin", user.is_admin }
+    });
 }

@@ -10,7 +10,7 @@
 #include <fmt/core.h>
 #include "auth.hpp"
 #include "database.hpp"
-#include "camera.hpp"
+#include "cameramanager.hpp"
 #include "message.hpp"
 
 #pragma once
@@ -101,22 +101,38 @@ public:
     );
 
     //
-    //  GET handlers
+    //  Camera
     //
 
-    static crow::response cameras(
+    static crow::response camera_all(
+        const crow::request& req
+    );
+
+    static crow::response camera_info(
+        const crow::request& req
+    );
+
+    static crow::response camera_update(
         const crow::request& req
     );
 
     //
-    //  POST handlers
+    //  Account
     //
 
-    static crow::response login(
+    static crow::response account_login(
         const crow::request& req
     );
 
-    static crow::response registerr(
+    static crow::response account_register(
+        const crow::request& req
+    );
+
+    static crow::response account_update(
+        const crow::request& req
+    );
+
+    static crow::response account_me(
         const crow::request& req
     );
 };

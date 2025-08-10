@@ -1,23 +1,17 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { Camera } from "$lib/camera";
+    import * as Card from "$lib/components/ui/card/index";
+    import { Root } from "$lib/components/ui/button";
 
     //
 
     let { camera } = $props();
     let src: string = $state("");
-    let canvasElement: HTMLCanvasElement;
-    let ctx: CanvasRenderingContext2D | null;
-    let decoder = new TextDecoder("utf-8");
 
     //
 
     onMount(() => {
-        if (canvasElement) {
-            ctx = canvasElement.getContext("2d");
-        }
-
-        console.log("I RAN")
         camera.ws!.onmessage = (evt: MessageEvent<string>) => {
             const object = JSON.parse(evt.data)
             const bytes = atob(object["data"]["frame"]);
@@ -35,11 +29,28 @@
     })
 </script>
 
-<img src={src}>
+<div class="feed">
+    <Card.Root>
+        <Card.Header>
+            <Card.Title>{camera.name}</Card.Title>
+        </Card.Header>
+        <Card.Content>
+            <!-- svelte-ignore a11y_missing_attribute -->
+            <img src={src}>
+        </Card.Content>
+        <Card.Footer>
+        </Card.Footer>
+    </Card.Root>
+</div>
+
 
 <style>
-    img {
-        height: auto;
-        width: auto;
+    .feed {
+        display: inline-block;
+    }
+
+    div {
+        margin-bottom: 20px; /* Adds 20px space below each div */
+        margin: 20px;
     }
 </style>
