@@ -10,8 +10,8 @@ SQLite::Database Database::_instance = SQLite::Database(
 );
 
 void Database::initialize() {
-    _instance.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, password TEXT, email TEXT, is_admin INTEGER)");
-    _instance.exec("CREATE TABLE IF NOT EXISTS cameras (id INTEGER PRIMARY KEY, name TEXT)");
+    _instance.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, password TEXT, is_admin INTEGER)");
+    _instance.exec("CREATE TABLE IF NOT EXISTS cameras (id TEXT, name TEXT)");
 }
 
 int Database::user_count() {
@@ -34,8 +34,7 @@ int Database::admin_user_count() {
     return query.getColumn(0);
 }
 
-
-void Database::add_user(const User& user) {
+void Database::add_user(const UserStorage& user) {
     SQLite::Statement query(_instance, "INSERT INTO users (username, password, is_admin) VALUES (?, ?, ?)");
 
     query.bind(1, user.username);
@@ -45,10 +44,21 @@ void Database::add_user(const User& user) {
     query.exec();
 }
 
+void Database::update_user(
+    const UserStorage& user
+) { 
+    SQLite::Statement query(_instance, "UPDATE users SET password = ?, is_admin = ? WHERE username = ?");
+
+    query.bind(1, user.password);
+    query.bind(2, user.is_admin);
+    query.bind(3, user.username);
+
+    query.exec();
+}
 
 bool Database::get_user(
     const std::string& username,
-    User& user
+    UserStorage& user
 ) {
     try {
         SQLite::Statement query(_instance, "SELECT * FROM users WHERE username = ?");
@@ -68,31 +78,67 @@ bool Database::get_user(
         return true;
 
     } catch (...) {
-        // TODO error handling
         return false;
     }
 }
 
-bool Database::can_make_account() {
-    int num_users;
-    std::string username;
+void Database::add_camera(
+    const CameraStorage& camera
+) {
+    SQLite::Statement query(_instance, "INSERT INTO cameras (id, name) VALUES (?, ?)");
 
-    SQLite::Statement query(_instance, "SELECT COUNT(*) FROM users");
-    query.executeStep();
-    num_users = query.getColumn(0);
+    query.bind(1, camera.id);
+    query.bind(2, camera.name);
 
-    if (num_users > 1) {  // Can be improved later for allowing more than one user
+    query.exec();
+}
+
+void Database::update_camera(
+    const CameraStorage& camera
+) { 
+    SQLite::Statement query(_instance, "UPDATE cameras SET name = ? WHERE id = ?");
+
+    query.bind(1, camera.name);
+    query.bind(2, camera.id);
+
+    query.exec();
+}
+
+bool Database::get_camera(
+    const std::string& id,
+    CameraStorage& out
+) {
+    try {
+        SQLite::Statement query(_instance, "SELECT * FROM cameras WHERE id = ?");
+
+        query.bind(1, id);
+
+        if (!query.executeStep()) {
+            return false;
+        }
+
+        out.id = static_cast<const char*>(query.getColumn(0));
+        out.name = static_cast<const char*>(query.getColumn(1));
+
+        return true;
+    } catch (...) {
         return false;
     }
+}
 
-    if (num_users == 1) {
-        SQLite::Statement query(_instance, "SELECT username FROM user WHERE id = 1");
-        username = query.getColumn(0).getString();
+std::vector<Database::CameraStorage> Database::get_cameras() {
+    std::vector<CameraStorage> cams;
 
-        if (username == "admin") {
-            return true;
+    try {
+        SQLite::Statement query(_instance, "SELECT * FROM cameras");
+
+        while (query.executeStep()) {
+            cams.push_back({
+                static_cast<const char*>(query.getColumn(0)),
+                static_cast<const char*>(query.getColumn(1)),
+            });
         }
-        return false;  // A user is already associated with this security system server
-    }
-    return true;
+    } catch (...) { }
+
+    return cams;
 }

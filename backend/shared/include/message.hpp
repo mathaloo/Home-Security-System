@@ -36,8 +36,7 @@ public:
     };
 
     struct Beacon {
-        std::string addr;
-        uint16_t port;
+        std::string shibboleth;
     };
     
 private:
@@ -130,8 +129,7 @@ public:
     );
     
     static Message make_beacon(
-        const std::string& address,
-        uint16_t port
+        const std::string& shibboleth
     );
 
     //

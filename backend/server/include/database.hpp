@@ -1,6 +1,8 @@
 #include <SQLiteCpp/Database.h>
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include <vector>
+
 #pragma once
 
 class Database {
@@ -9,11 +11,16 @@ class Database {
     static SQLite::Database _instance;
 
 public:
-    struct User {
+    struct UserStorage {
         int id;
         std::string username;
         std::string password;
         int is_admin;
+    };
+
+    struct CameraStorage {
+        std::string id;
+        std::string name;
     };
 
     static void initialize();
@@ -22,12 +29,31 @@ public:
 
     static int admin_user_count();
 
-    static void add_user(const User& user);
+    static void add_user(
+        const UserStorage& user
+    );
+
+    static void update_user(
+        const UserStorage& user
+    );
 
     static bool get_user(
         const std::string& username,
-        User& user
+        UserStorage& user
     );
-    
-    static bool can_make_account();
+
+    static void add_camera(
+        const CameraStorage& camera
+    );
+
+    static void update_camera(
+        const CameraStorage& camera
+    );
+
+    static bool get_camera(
+        const std::string& id,
+        CameraStorage& out
+    );
+
+    static std::vector<CameraStorage> get_cameras();
 };

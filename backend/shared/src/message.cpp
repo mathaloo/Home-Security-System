@@ -169,13 +169,11 @@ Message Message::make_status(
 }
 
 Message Message::make_beacon(
-    const std::string& address,
-    uint16_t port
+    const std::string& shibboleth
 ) {
     Message msg(BEACON);
 
-    msg._data.beacon->addr = address;
-    msg._data.beacon->port = port;
+    msg._data.beacon->shibboleth = shibboleth;
 
     return msg;
 }
@@ -239,14 +237,12 @@ bool Message::deserialize(
         out._data.status->error = doc["data"]["error"];
     }
     else if (type == "beacon") {
-        if (!doc["data"].contains("addr") || !doc["data"].contains("port")
-            || !doc["data"]["addr"].is_string() || !doc["data"]["port"].is_number_integer()) {
+        if (!doc["data"].contains("shibboleth") || !doc["data"]["shibboleth"].is_string()) {
             return false;
         }
 
         out.convert(BEACON);
-        out._data.beacon->addr = doc["data"]["addr"];
-        out._data.beacon->port = doc["data"]["port"];
+        out._data.beacon->shibboleth = doc["data"]["shibboleth"];
     }
 
     return true;
@@ -296,8 +292,7 @@ bool Message::serialize(
             break;
 
         case BEACON:
-            doc["data"]["addr"] = in.beacon()->addr;
-            doc["data"]["port"] = in.beacon()->port;
+            doc["data"]["shibboleth"] = in.beacon()->shibboleth;
             break;
     }
 

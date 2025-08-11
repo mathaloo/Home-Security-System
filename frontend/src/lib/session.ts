@@ -1,23 +1,30 @@
+import { Camera } from "./camera";
+
 interface LoginResponse {
     Authorization: string;
 };
 
 interface CameraResponse {
-    camera_ids: Array<string>;
+    id: string;
+    name: string;
+};
+
+interface AllCamerasResponse {
+    cameras: Array<CameraResponse>;
 };
 
 export class Session {
     private static server: string = "http://localhost:8888";
     private static apiUrl = Session.server + "/api";
     private static authToken: string = ""; 
-    private static cameras: Array<string> = [];
+    private static cameras: Array<Camera> = [];
 
     static async login(username: string, password: string): Promise<void> {
         if (Session.server === null) {
             return Promise.resolve();
         }
 
-        let response = await fetch(Session.apiUrl + "/login", {
+        let response = await fetch(Session.apiUrl + "/account/login", {
             method: "POST",
             body: JSON.stringify({ 
                 username: username,
@@ -34,6 +41,8 @@ export class Session {
         const authData: LoginResponse = await response.json();
 
         Session.authToken = authData.Authorization;
+
+        return this.fetchAllCameras();
     }
 
     static async register(username: string, password: string): Promise<void> {
@@ -41,7 +50,7 @@ export class Session {
             return Promise.resolve();
         }
 
-        let response = await fetch(Session.apiUrl + "/register", {
+        let response = await fetch(Session.apiUrl + "/account/register", {
             method: "POST",
             body: JSON.stringify({ 
                 username: username,
@@ -58,14 +67,16 @@ export class Session {
         const authData: LoginResponse = await response.json();
 
         Session.authToken = authData.Authorization;
+
+        return this.fetchAllCameras();
     }
 
-    static async fetchCameras(): Promise<void> {
+    static async fetchAllCameras(): Promise<void> {
         if (Session.server === null) {
             return Promise.resolve();
         }
 
-        let response = await fetch(Session.apiUrl + "/cameras", {
+        let response = await fetch(Session.apiUrl + "/camera/all", {
             method: "GET",
             headers: {
                 "Authorization": Session.authToken
@@ -75,12 +86,17 @@ export class Session {
         if (!response.ok)
             return;
 
-        const cameraData: CameraResponse = await response.json();
+        const cameraData: AllCamerasResponse = await response.json();
 
-        Session.cameras = cameraData.camera_ids;
+        Session.cameras = [];
+
+        cameraData.cameras.forEach((cameraInfo) => {
+            Session.cameras.push(new Camera(cameraInfo.id, cameraInfo.name))
+            console.log(cameraInfo)
+        }) 
     }
 
-    static getCameras(): Array<string> {
+    static getCameras(): Array<Camera> {
         return Session.cameras;
     }
 
